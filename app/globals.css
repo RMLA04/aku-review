@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+:root {
+  /* --- AKU institutional palette, matched to real screenshots of
+     aku.edu (2026-08-14): deep forest green is the actual primary brand
+     color (nav text, logo ring, section accents), navy for header/hero
+     panels, warm cream backgrounds, serif wordmark. The token names below
+     still say "maroon" for historical reasons (kept to avoid touching
+     every component file) but now hold real AKU green values — see this
+     comment if that's ever confusing. */
+  --color-maroon-900: #00291f;
+  --color-maroon-800: #00402f;
+  --color-maroon-700: #00543c;
+  --color-maroon-600: #046b4c;
+  --color-maroon-100: #e2f0e9;
+
+  --color-navy-900: #0b1a30;
+  --color-navy-800: #122644;
+  --color-navy-700: #1a3459;
+  --color-navy-100: #e8edf5;
+
+  --color-gold-600: #b08d34;
+  --color-gold-500: #c9a446;
+  --color-gold-100: #f3ead0;
+
+  --color-paper: #faf8f4;
+  --color-paper-dim: #f2efe8;
+  --color-ink: #1c1a17;
+  --color-ink-soft: #514c45;
+  --color-line: #ddd6c9;
+
+  --color-success: #2f6b3f;
+  --color-warning: #96631a;
+  --color-danger: #8a2331;
+
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-maroon-900: var(--color-maroon-900);
+  --color-maroon-800: var(--color-maroon-800);
+  --color-maroon-700: var(--color-maroon-700);
+  --color-maroon-600: var(--color-maroon-600);
+  --color-maroon-100: var(--color-maroon-100);
+
+  --color-navy-900: var(--color-navy-900);
+  --color-navy-800: var(--color-navy-800);
+  --color-navy-700: var(--color-navy-700);
+  --color-navy-100: var(--color-navy-100);
+
+  --color-gold-600: var(--color-gold-600);
+  --color-gold-500: var(--color-gold-500);
+  --color-gold-100: var(--color-gold-100);
+
+  --color-paper: var(--color-paper);
+  --color-paper-dim: var(--color-paper-dim);
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-line: var(--color-line);
+
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", Georgia, serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Visible keyboard focus, kept subtle but present everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-gold-600);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes gentle-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.pulse-dot {
+  animation: gentle-pulse 2s ease-in-out infinite;
+}
