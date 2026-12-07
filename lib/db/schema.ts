@@ -53,6 +53,7 @@ export const artifactTypeEnum = pgEnum("artifact_type", [
   "SITE_VISIT_ITINERARY",
   "QARC_MEETING_MINUTES",
   "QARC_MEETING_AGENDA",
+  "MEMO", // the initiation memo, Step 1 only
   "OTHER",
 ]);
 
@@ -135,6 +136,21 @@ export const users = pgTable("users", {
   persistentRole: persistentRoleEnum("persistent_role").notNull(),
   region: regionEnum("region"), // set for QAA_REGIONAL
   active: boolean("active").notNull().default(true),
+  // True for anyone given a shared/temporary password (seeded accounts,
+  // admin-created accounts) — forces a change on first login. False for
+  // the first-run-setup admin, who already chose their own password.
+  mustChangePassword: boolean("must_change_password").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -197,6 +213,10 @@ export const workflowStages = pgTable("workflow_stages", {
   dueAt: timestamp("due_at"),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
+  // Lets a manager clear a stale/no-longer-relevant overdue flag (e.g. a
+  // historical target date that predates real tracking) without falsely
+  // marking the step complete. Excluded from overdue once set.
+  overdueDismissedAt: timestamp("overdue_dismissed_at"),
 });
 
 // ---------------------------------------------------------------------------
@@ -455,6 +475,7 @@ export const stageNotes = pgTable("stage_notes", {
     .references(() => users.id),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at"),
 });
 
 // ---------------------------------------------------------------------------

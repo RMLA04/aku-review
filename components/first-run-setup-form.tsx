@@ -6,8 +6,8 @@ export function FirstRunSetupForm({
   action: (formData: FormData) => void;
 }) {
   return (
-    <div className="bg-paper rounded-sm shadow-xl border-t-4 border-gold-500 p-8">
-      <div className="mb-5 rounded-sm border border-gold-600/30 bg-gold-100/60 px-4 py-3 text-sm text-ink">
+    <div className="bg-paper rounded-sm shadow-sm border border-line border-t-2 border-t-maroon-700 p-8">
+      <div className="mb-5 rounded-sm border border-line bg-paper-dim px-4 py-3 text-sm text-ink">
         <p className="font-medium mb-0.5">No account exists yet.</p>
         <p>Create the first administrator account to get started. This setup
         screen will not appear again once an account exists.</p>
@@ -28,7 +28,7 @@ export function FirstRunSetupForm({
             name="name"
             type="text"
             required
-            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-gold-600"
+            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-maroon-700"
             placeholder="Your name"
           />
         </div>
@@ -42,7 +42,7 @@ export function FirstRunSetupForm({
             type="email"
             required
             autoComplete="email"
-            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-gold-600"
+            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-maroon-700"
             placeholder="you@example.com"
           />
         </div>
@@ -57,13 +57,13 @@ export function FirstRunSetupForm({
             required
             minLength={8}
             autoComplete="new-password"
-            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-gold-600"
+            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-maroon-700"
             placeholder="At least 8 characters"
           />
         </div>
         <button
           type="submit"
-          className="w-full rounded-sm bg-maroon-700 hover:bg-maroon-800 text-white font-medium py-2.5 transition-colors"
+          className="hover-lift w-full rounded-sm bg-maroon-700 hover:bg-maroon-800 text-white font-medium py-2.5 transition-colors"
         >
           Create account & sign in
         </button>

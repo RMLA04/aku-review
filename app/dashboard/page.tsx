@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
-import { getCommandCenterData, getMilestonesForUser, getDueYearBreakdown, getUnreadNotifications } from "@/lib/db/queries";
+import { getCommandCenterData, getMilestonesForUser, getDueYearBreakdown, getUnreadNotifications, getGlobalProgramBreakdown } from "@/lib/db/queries";
 import { NotificationBanner } from "@/components/notification-banner";
+import { DismissOverdueButton } from "@/components/dismiss-overdue-button";
 
-function formatDate(d: Date | string | null) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
+import { formatDate } from "@/lib/utils/format";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -25,6 +23,7 @@ export default async function DashboardPage() {
 
   const dueYears = await getDueYearBreakdown(user.role, user.region);
   const notifications = await getUnreadNotifications(user.id);
+  const globalBreakdown = await getGlobalProgramBreakdown();
 
   const dueThisWeek = upcoming.filter((u) => (u.daysUntilDue ?? 99) <= 7);
   const dueNextWeek = upcoming.filter((u) => (u.daysUntilDue ?? 0) > 7);
@@ -59,7 +58,7 @@ export default async function DashboardPage() {
               <p className="text-xs uppercase tracking-wider text-maroon-700 font-semibold">
                 {user.region ? `${user.region} region` : "All regions"}
               </p>
-              <h1 className="font-display text-3xl font-semibold text-navy-900 mt-1 tracking-tight">
+              <h1 className="font-display text-page-title font-semibold text-ink mt-1 tracking-tight">
                 Welcome, {user.name}
               </h1>
               <p className="text-sm text-ink-soft italic mt-0.5">Here's where things stand today.</p>
@@ -93,13 +92,28 @@ export default async function DashboardPage() {
               the page per explicit instruction (2026-08-18): all
               operational summary info should cluster together and be
               immediately visible, not buried below the fold. */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-y border-line py-2 mb-4">
             <StatCard label="Programmes" value={portfolio.totalPrograms} />
             <StatCard label="Active cycles" value={portfolio.activeCycles} />
             <StatCard label="Pending actions" value={portfolio.pendingActions} />
             <StatCard label="Upcoming (14d)" value={portfolio.upcoming} />
             <StatCard label="Overdue" value={portfolio.overdue} tone={portfolio.overdue > 0 ? "danger" : "default"} />
             <StatCard label="Completed cycles" value={portfolio.completedCycles} />
+          </div>
+
+          {/* True global total across ALL regions, regardless of the
+              viewer's own region — per explicit instruction (2026-08-21),
+              shown as the same box style as every other stat, not a
+              plain sentence. Separate row from the personalized stats
+              above, which stay region-scoped for regular users. */}
+          <p className="text-xs uppercase tracking-wider text-ink-soft mb-1">All programmes, every region</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-y border-line py-2 mb-10">
+            <StatCard label="Total" value={globalBreakdown.total} />
+            <StatCard label="Pakistan" value={globalBreakdown.byRegion.PK} />
+            <StatCard label="East Africa" value={globalBreakdown.byRegion.EA} />
+            <StatCard label="United Kingdom" value={globalBreakdown.byRegion.UK} />
+            <StatCard label="Active cycle" value={globalBreakdown.active} />
+            <StatCard label="Completed" value={globalBreakdown.completed} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
@@ -141,13 +155,18 @@ export default async function DashboardPage() {
                           </p>
                         )}
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-danger font-semibold text-sm">
-                          {Math.abs(item.daysUntilDue ?? 0)} day{Math.abs(item.daysUntilDue ?? 0) === 1 ? "" : "s"} overdue
-                        </p>
-                        <p className="text-xs text-ink-soft mt-0.5">Was due {formatDate(item.dueAt)}</p>
+                      <div className="text-right shrink-0 flex items-center gap-3">
+                        <div>
+                          <p className="text-danger font-semibold text-sm">
+                            {Math.abs(item.daysUntilDue ?? 0)} day{Math.abs(item.daysUntilDue ?? 0) === 1 ? "" : "s"} overdue
+                          </p>
+                          <p className="text-xs text-ink-soft mt-0.5">Was due {formatDate(item.dueAt)}</p>
+                        </div>
                       </div>
                     </Link>
+                    <div className="px-5 pb-3 -mt-2 flex justify-end">
+                      <DismissOverdueButton stageId={item.stageId} programId={item.programId} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -167,7 +186,7 @@ export default async function DashboardPage() {
                   <li key={item.stageId}>
                     <Link
                       href={`/programs/${item.programId}`}
-                      className="flex items-start justify-between gap-4 px-5 py-4 hover:bg-paper-dim transition-colors"
+                      className="flex items-start justify-between gap-4 px-5 py-4 hover:bg-paper-dim transition-colors hover-lift"
                     >
                       <div>
                         <p className="font-medium text-ink">{item.stageTitle}</p>
@@ -238,7 +257,7 @@ export default async function DashboardPage() {
                   <li key={c.cycleId}>
                     <Link
                       href={`/programs/${c.programId}`}
-                      className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-paper-dim transition-colors"
+                      className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-paper-dim transition-colors hover-lift"
                     >
                       <div>
                         <p className="font-medium text-ink">{c.programName}</p>
@@ -270,7 +289,7 @@ export default async function DashboardPage() {
           <section className="mb-6">
             <div className="bg-white rounded-sm border border-line shadow-sm overflow-hidden">
               <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-                <h2 className="font-display text-lg text-navy-900">Your milestones</h2>
+                <h2 className="font-display text-subheading text-ink">Your milestones</h2>
                 <Link href="/milestones" className="text-sm text-maroon-700 hover:underline">
                   Manage
                 </Link>
@@ -308,7 +327,7 @@ function DueYearCard({
   return (
     <details className="bg-white rounded-sm border border-line shadow-sm group">
       <summary className="px-5 py-4 flex items-center justify-between cursor-pointer list-none">
-        <span className="font-display text-lg text-navy-900">{title}</span>
+        <span className="font-display text-subheading text-ink">{title}</span>
         <span className="font-display text-2xl text-navy-900">{items.length}</span>
       </summary>
       {items.length > 0 && (
@@ -317,7 +336,7 @@ function DueYearCard({
             <li key={item.programId}>
               <Link
                 href={`/programs/${item.programId}`}
-                className="flex items-center justify-between px-5 py-2.5 text-sm hover:bg-paper-dim transition-colors"
+                className="flex items-center justify-between px-5 py-2.5 text-sm hover:bg-paper-dim transition-colors hover-lift"
               >
                 <span className="text-ink">{item.programName}</span>
                 <span className="text-ink-soft flex items-center gap-2">
@@ -353,7 +372,7 @@ function UpcomingRow({
   return (
     <Link
       href={`/programs/${item.programId}`}
-      className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-paper-dim transition-colors"
+      className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-paper-dim transition-colors hover-lift"
     >
       <div>
         <p className="text-sm font-medium text-ink">{item.stageTitle}</p>
@@ -382,10 +401,10 @@ function Section({
   id?: string;
 }) {
   return (
-    <section className="mb-6" id={id}>
+    <section className="mb-10" id={id}>
       <div
-        className={`bg-white rounded-sm border shadow-sm overflow-hidden border-l-4 ${
-          tone === "danger" && count > 0 ? "border-danger/40 border-l-danger" : "border-line border-l-maroon-700"
+        className={`bg-white border overflow-hidden ${
+          tone === "danger" && count > 0 ? "border-danger/40" : "border-line"
         }`}
       >
         <div
@@ -394,7 +413,7 @@ function Section({
           }`}
         >
           <h2
-            className={`font-display text-lg tracking-tight ${
+            className={`font-display text-subheading tracking-tight ${
               tone === "danger" && count > 0 ? "text-danger font-semibold" : "text-navy-900"
             }`}
           >
@@ -430,15 +449,15 @@ function StatCard({
   tone?: "default" | "danger";
 }) {
   return (
-    <div className="bg-white rounded-sm border border-line shadow-sm px-4 py-3">
-      <p className="text-[11px] uppercase tracking-wider text-ink-soft">{label}</p>
+    <div className="px-4 py-2 border-l border-line first:border-l-0">
       <p
-        className={`font-display text-2xl mt-0.5 ${
-          tone === "danger" && value > 0 ? "text-danger" : "text-navy-900"
+        className={`font-display text-4xl tracking-tight ${
+          tone === "danger" && value > 0 ? "text-danger" : "text-ink"
         }`}
       >
         {value}
       </p>
+      <p className="text-xs uppercase tracking-wider text-ink-soft mt-1">{label}</p>
     </div>
   );
 }

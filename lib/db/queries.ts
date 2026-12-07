@@ -27,7 +27,89 @@ export async function getVisiblePrograms(role: string, region: string | null) {
   return all;
 }
 
-export async function getProgramWithActiveCycle(programId: string) {
+/**
+ * Every programme, for anyone — per explicit instruction (2026-08-19):
+ * browsing the full list is open to all users; only *managing* a
+ * programme (editing responsible people, advancing stages, etc.) stays
+ * region-scoped via canManageProgram. Do NOT use this for dashboard
+ * "your work" computations (pending actions, overdue, etc.) — those must
+ * stay scoped via getVisiblePrograms, which regular users explicitly
+ * wanted kept personal.
+ */
+export async function getAllProgramsForBrowsing() {
+  return db.select().from(programs).orderBy(asc(programs.name));
+}
+
+/**
+ * The TRUE global count across all 50 real programmes, regardless of the
+ * viewer's own region — per explicit instruction (2026-08-21), the
+ * dashboard should show this alongside (not instead of) each user's
+ * personalized, region-scoped portfolio stats.
+ */
+export async function getGlobalProgramBreakdown() {
+  const allPrograms = await db.select().from(programs);
+  const allCycles = await db.select().from(reviewCycles);
+
+  const byRegion = { PK: 0, EA: 0, UK: 0 } as Record<string, number>;
+  for (const p of allPrograms) {
+    byRegion[p.region] = (byRegion[p.region] ?? 0) + 1;
+  }
+
+  // "Active"/"completed" describes each programme's most current cycle,
+  // not literally every historical cycle on record.
+  let activeCount = 0;
+  let completedCount = 0;
+  for (const p of allPrograms) {
+    const cyclesForProgram = allCycles.filter((c) => c.programId === p.id);
+    const current =
+      cyclesForProgram.find((c) => c.status === "active") ??
+      [...cyclesForProgram].sort((a, b) => b.cycleNumber - a.cycleNumber)[0];
+    if (current?.status === "active") activeCount++;
+    if (current?.status === "completed") completedCount++;
+  }
+
+  return { total: allPrograms.length, byRegion, active: activeCount, completed: completedCount };
+}
+
+/**
+ * Programme table data for the Programmes page: current Programme
+ * Director / Dean (from the most recent role assignment on the
+ * programme's active — or most recent — cycle), and that cycle's status,
+ * for the "completed/active" filter.
+ */
+export async function getProgramsTableData() {
+  const allPrograms = await db.select().from(programs).orderBy(asc(programs.name));
+  const allCycles = await db.select().from(reviewCycles);
+  const allAssignments = await db.select().from(cycleRoleAssignments);
+  const allUsers = await db.select().from(users);
+
+  function latestFor(cycleId: string, role: string) {
+    const matches = allAssignments
+      .filter((a) => a.reviewCycleId === cycleId && a.role === role)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const latest = matches[0];
+    if (!latest) return null;
+    if (latest.userId) return allUsers.find((u) => u.id === latest.userId)?.name ?? null;
+    return latest.externalName;
+  }
+
+  return allPrograms.map((p) => {
+    const cyclesForProgram = allCycles.filter((c) => c.programId === p.id);
+    const activeCycle =
+      cyclesForProgram.find((c) => c.status === "active") ??
+      [...cyclesForProgram].sort((a, b) => b.cycleNumber - a.cycleNumber)[0];
+
+    return {
+      ...p,
+      activeCycleId: activeCycle?.id ?? null,
+      activeCycleStatus: activeCycle?.status ?? null,
+      programDirector: activeCycle ? latestFor(activeCycle.id, "PROGRAMME_DIRECTOR") : null,
+      dean: activeCycle ? latestFor(activeCycle.id, "DEAN_OR_ENTITY_HEAD") : null,
+    };
+  });
+}
+
+export async function getProgramWithActiveCycle(programId: string, requestedCycleNumber?: number) {
   const [program] = await db
     .select()
     .from(programs)
@@ -36,14 +118,22 @@ export async function getProgramWithActiveCycle(programId: string) {
 
   if (!program) return null;
 
-  const [cycle] = await db
+  const allCyclesForProgram = await db
     .select()
     .from(reviewCycles)
-    .where(and(eq(reviewCycles.programId, programId), eq(reviewCycles.status, "active")))
-    .orderBy(desc(reviewCycles.cycleNumber))
-    .limit(1);
+    .where(eq(reviewCycles.programId, programId))
+    .orderBy(asc(reviewCycles.cycleNumber));
 
-  if (!cycle) return { program, cycle: null, stages: [], artifacts: [], emails: [] };
+  // Which cycle to actually display: an explicitly requested one (via the
+  // Cycle 1 / Cycle 2 tabs), else the active cycle, else the most recent.
+  let cycle = requestedCycleNumber
+    ? allCyclesForProgram.find((c) => c.cycleNumber === requestedCycleNumber)
+    : undefined;
+  if (!cycle) {
+    cycle = allCyclesForProgram.find((c) => c.status === "active") ?? allCyclesForProgram[allCyclesForProgram.length - 1];
+  }
+
+  if (!cycle) return { program, cycle: null, stages: [], artifacts: [], emails: [], allCycles: allCyclesForProgram };
 
   const stages = await db
     .select()
@@ -93,6 +183,7 @@ export async function getProgramWithActiveCycle(programId: string) {
     roleAssignments: roleAssignmentRows,
     stageNotes: notesWithAuthor,
     scheduledEmails: scheduledEmailRows,
+    allCycles: allCyclesForProgram,
   };
 }
 
@@ -212,8 +303,24 @@ export async function getCommandCenterData(
     };
   }
 
+  const cycleById2 = new Map(relevantCycles.map((c) => [c.id, c]));
+
+  // A stage only counts toward overdue/pending/upcoming if: its cycle is
+  // still active (a completed cycle's stray old target dates aren't
+  // "overdue," they're just history), the stage has actually been reached
+  // (sequenceNumber <= the cycle's current position — a not-yet-reached
+  // future stage with a stale historical target date isn't a real
+  // deadline yet), and it hasn't been manually dismissed.
+  function isOperationallyRelevant(s: (typeof relevantStages)[number]) {
+    const c = cycleById2.get(s.reviewCycleId);
+    if (!c || c.status !== "active") return false;
+    if (s.sequenceNumber > c.currentStageSequence) return false;
+    if (s.overdueDismissedAt) return false;
+    return true;
+  }
+
   const overdue = relevantStages
-    .filter((s) => s.status !== "completed" && s.dueAt && new Date(s.dueAt) < now)
+    .filter((s) => s.status !== "completed" && s.dueAt && new Date(s.dueAt) < now && isOperationallyRelevant(s))
     .map(toRow)
     .sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0)); // most overdue first
 
@@ -223,7 +330,8 @@ export async function getCommandCenterData(
         s.status !== "completed" &&
         s.dueAt &&
         new Date(s.dueAt) >= now &&
-        new Date(s.dueAt) <= windowEnd
+        new Date(s.dueAt) <= windowEnd &&
+        isOperationallyRelevant(s)
     )
     .map(toRow)
     .sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0));

@@ -10,10 +10,7 @@ type Subtask = {
   completed: boolean;
 };
 
-function formatDate(d: Date | string | null) {
-  if (!d) return null;
-  return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
+import { formatDate } from "@/lib/utils/format";
 
 export function MilestoneProgress({
   milestoneId,

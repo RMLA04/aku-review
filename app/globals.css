@@ -1,37 +1,42 @@
 @import "tailwindcss";
 
 :root {
-  /* --- AKU institutional palette, matched to real screenshots of
-     aku.edu (2026-08-14): deep forest green is the actual primary brand
-     color (nav text, logo ring, section accents), navy for header/hero
-     panels, warm cream backgrounds, serif wordmark. The token names below
-     still say "maroon" for historical reasons (kept to avoid touching
-     every component file) but now hold real AKU green values — see this
-     comment if that's ever confusing. */
+  /* --- AKU institutional palette (2026-08-19 redesign) — matched directly
+     to real aku.edu screenshots: white/off-white surfaces, deep green as
+     the ONE accent color (header, nav, buttons, links, active states),
+     charcoal for structural text. No burgundy — confirmed against
+     multiple real screenshots (nav, footer, section headings all green).
+     No gold/decorative accent — kept intentionally restrained.
+
+     Token names below still say "maroon"/"navy"/"gold" for historical
+     reasons (avoids touching every component's className), but now hold:
+     maroon-* = AKU green (the one brand accent)
+     navy-*   = charcoal (structural text/headings, NOT big backgrounds)
+     gold-*   = muted neutral highlight (used sparingly for callouts only) */
   --color-maroon-900: #00291f;
   --color-maroon-800: #00402f;
   --color-maroon-700: #00543c;
   --color-maroon-600: #046b4c;
-  --color-maroon-100: #e2f0e9;
+  --color-maroon-100: #e6f1ec;
 
-  --color-navy-900: #0b1a30;
-  --color-navy-800: #122644;
-  --color-navy-700: #1a3459;
-  --color-navy-100: #e8edf5;
+  --color-navy-900: #1f2421;
+  --color-navy-800: #333a35;
+  --color-navy-700: #4a534d;
+  --color-navy-100: #eef1ef;
 
-  --color-gold-600: #b08d34;
-  --color-gold-500: #c9a446;
-  --color-gold-100: #f3ead0;
+  --color-gold-600: #8a7a5c;
+  --color-gold-500: #a39270;
+  --color-gold-100: #f2ede4;
 
-  --color-paper: #faf8f4;
-  --color-paper-dim: #f2efe8;
-  --color-ink: #1c1a17;
-  --color-ink-soft: #514c45;
-  --color-line: #ddd6c9;
+  --color-paper: #ffffff;
+  --color-paper-dim: #f7f6f3;
+  --color-ink: #221f1c;
+  --color-ink-soft: #5c5851;
+  --color-line: #e3e0d8;
 
-  --color-success: #2f6b3f;
-  --color-warning: #96631a;
-  --color-danger: #8a2331;
+  --color-success: #1f5c3f;
+  --color-warning: #8a6a2f;
+  --color-danger: #9b2c2c;
 
   --background: var(--color-paper);
   --foreground: var(--color-ink);
@@ -75,16 +80,51 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  line-height: 1.55;
 }
 
 h1, h2, h3, .font-display {
   font-family: var(--font-display);
 }
 
+/* Editorial type scale, per redesign spec: page titles 36-44px, section
+   headings 26-32px, subheadings 20-24px. Applied via utility classes so
+   pages opt in explicitly rather than every h1/h2 changing size globally. */
+.text-page-title {
+  font-size: 2.5rem; /* 40px */
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.text-section-title {
+  font-size: 1.75rem; /* 28px */
+  line-height: 1.25;
+}
+.text-subheading {
+  font-size: 1.35rem; /* ~22px */
+  line-height: 1.3;
+}
+
 /* Visible keyboard focus, kept subtle but present everywhere */
 :focus-visible {
-  outline: 2px solid var(--color-gold-600);
+  outline: 2px solid var(--color-maroon-700);
   outline-offset: 2px;
+}
+
+/* Understated hover micro-interactions, applied via these utility classes
+   — subtle scale/lift, never bouncy or flashy, 150-200ms per redesign spec. */
+.hover-lift {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.hover-lift:hover {
+  transform: translateY(-1px) scale(1.005);
+  box-shadow: 0 4px 14px rgba(0, 41, 31, 0.06);
+}
+
+.link-arrow {
+  transition: gap 180ms ease, color 180ms ease;
+}
+.link-arrow:hover {
+  gap: 0.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

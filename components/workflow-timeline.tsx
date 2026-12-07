@@ -11,8 +11,11 @@ import {
   scheduleComposedEmail,
   deleteStageDocument,
   addStageNote,
+  editStageNote,
+  deleteStageNote,
 } from "@/lib/actions/workflow";
-import { WORKFLOW_STAGE_TEMPLATE } from "@/lib/db/seed-data";
+import { WORKFLOW_STAGE_TEMPLATE, DIRECTOR_DIRECTORY, EMAIL_TEMPLATES } from "@/lib/db/seed-data";
+import { formatDate } from "@/lib/utils/format";
 import { resolveCurrentAssignment, type CycleRoleAssignmentRow } from "@/lib/utils/assignments";
 import { computeTimezoneEquivalents, TIMEZONE_LABELS } from "@/lib/utils/timezone";
 
@@ -27,7 +30,7 @@ type Stage = {
 };
 
 type DocumentRow = { id: string; workflowStageId: string | null; fileName: string | null; createdAt: Date | string };
-type NoteRow = { id: string; workflowStageId: string; content: string; authorName: string; createdAt: Date | string };
+type NoteRow = { id: string; workflowStageId: string; content: string; authorName: string; authorUserId: string; createdAt: Date | string; updatedAt: Date | string | null };
 
 const STAGE_META = new Map(WORKFLOW_STAGE_TEMPLATE.map((s) => [s.stageCode, s]));
 
@@ -53,6 +56,7 @@ export function WorkflowTimeline({
   internalUsers,
   documents,
   notes,
+  currentUserId,
 }: {
   stages: Stage[];
   allStages?: Stage[]; // full 21-step list, for resolving "next" stage even when `stages` is a filtered subset (e.g. the "Right now" panel)
@@ -63,6 +67,7 @@ export function WorkflowTimeline({
   internalUsers: { id: string; name: string; email: string }[];
   documents: DocumentRow[];
   notes: NoteRow[];
+  currentUserId: string;
 }) {
   const lookupStages = allStages ?? stages;
   return (
@@ -79,6 +84,7 @@ export function WorkflowTimeline({
           internalUsers={internalUsers}
           documents={documents.filter((d) => d.workflowStageId === stage.id)}
           notes={notes.filter((n) => n.workflowStageId === stage.id)}
+          currentUserId={currentUserId}
         />
       ))}
     </ol>
@@ -95,6 +101,7 @@ function TimelineItem({
   internalUsers,
   documents,
   notes,
+  currentUserId,
 }: {
   stage: Stage;
   nextStage: Stage | null;
@@ -105,6 +112,7 @@ function TimelineItem({
   internalUsers: { id: string; name: string; email: string }[];
   documents: DocumentRow[];
   notes: NoteRow[];
+  currentUserId: string;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -132,14 +140,17 @@ function TimelineItem({
   );
   const [showNotes, setShowNotes] = useState(false);
   const [newNote, setNewNote] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showAssignNext, setShowAssignNext] = useState(false);
   const [nextAssignChoice, setNextAssignChoice] = useState("");
   const [nextAssignExternalName, setNextAssignExternalName] = useState("");
   const [nextAssignExternalEmail, setNextAssignExternalEmail] = useState("");
-
   const meta = STAGE_META.get(stage.stageCode);
+  const [selectedTemplateCode, setSelectedTemplateCode] = useState(meta?.emailTemplateCodes[0] ?? "");
+
   const isCompleted = stage.status === "completed";
   const isCurrent = stage.status === "in_progress";
   const dueDate = stage.dueAt ? new Date(stage.dueAt) : null;
@@ -172,6 +183,11 @@ function TimelineItem({
   }
 
   async function handleAdvanceWithAssignment() {
+    const confirmed = window.confirm(
+      `Are you sure "${stage.title}" is complete and everything is correct?\n\nThis cannot be undone.`
+    );
+    if (!confirmed) return;
+
     startTransition(async () => {
       if (nextAssignChoice) {
         await advanceStage(reviewCycleId, stage.id, programId, { userId: nextAssignChoice });
@@ -213,9 +229,9 @@ function TimelineItem({
   }
 
   async function handleCompose() {
-    if (!recipient || !meta?.emailTemplateCode) return;
+    if (!recipient || !selectedTemplateCode) return;
     startTransition(async () => {
-      const result = await composeStageEmail(programId, stage.id, meta.emailTemplateCode!, recipient);
+      const result = await composeStageEmail(programId, stage.id, selectedTemplateCode, recipient);
       setComposedSubject(result.subject);
       setComposedBody(result.body);
       setAvailableAttachments(result.availableAttachments);
@@ -232,7 +248,7 @@ function TimelineItem({
         subject: composedSubject,
         body: composedBody,
         attachmentIds: Array.from(checkedAttachments),
-        templateCode: meta?.emailTemplateCode ?? undefined,
+        templateCode: selectedTemplateCode || undefined,
       });
       setSendResult(result.status === "sent" ? "Sent." : `Not sent: ${result.failureReason}`);
       setEmailMode("closed");
@@ -248,7 +264,7 @@ function TimelineItem({
         subject: composedSubject,
         body: composedBody,
         attachmentIds: Array.from(checkedAttachments),
-        templateCode: meta?.emailTemplateCode ?? undefined,
+        templateCode: selectedTemplateCode || undefined,
         dateLocal: scheduleDate,
         timeLocal: scheduleTime,
         senderTimezone: senderTz,
@@ -271,6 +287,22 @@ function TimelineItem({
     startTransition(async () => {
       await addStageNote(stage.id, programId, newNote);
       setNewNote("");
+    });
+  }
+
+  async function handleSaveEditedNote() {
+    if (!editingNoteId || !editingNoteText.trim()) return;
+    startTransition(async () => {
+      await editStageNote(editingNoteId, programId, editingNoteText);
+      setEditingNoteId(null);
+      setEditingNoteText("");
+    });
+  }
+
+  async function handleDeleteNote(noteId: string) {
+    if (!window.confirm("Delete this note?")) return;
+    startTransition(async () => {
+      await deleteStageNote(noteId, programId);
     });
   }
 
@@ -316,8 +348,8 @@ function TimelineItem({
             {dueDate && (
               <p className={`text-xs mt-0.5 ${isOverdue ? "text-danger font-medium" : "text-ink-soft"}`}>
                 {isOverdue
-                  ? `Overdue by ${Math.abs(daysUntilDue!)} day${Math.abs(daysUntilDue!) === 1 ? "" : "s"} (due ${dueDate.toLocaleDateString()})`
-                  : `Due ${dueDate.toLocaleDateString()}${isCompleted ? "" : ` · ${daysUntilDue} day${daysUntilDue === 1 ? "" : "s"} remaining`}`}
+                  ? `Overdue by ${Math.abs(daysUntilDue!)} day${Math.abs(daysUntilDue!) === 1 ? "" : "s"} (due ${formatDate(dueDate)})`
+                  : `Due ${formatDate(dueDate)}${isCompleted ? "" : ` · ${daysUntilDue} day${daysUntilDue === 1 ? "" : "s"} remaining`}`}
               </p>
             )}
           </div>
@@ -336,9 +368,18 @@ function TimelineItem({
           </span>
         </div>
 
-        {!isCompleted && canManage && (
+        {canManage && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {isCurrent && !showAssignNext && (
+            {/* Only "Mark complete" genuinely needs to disappear once a
+                step is done — you can't complete it twice. Everything
+                else below (assign/reassign, resend a communication,
+                change a deadline) stays available regardless of
+                completion status: real historical data often needs a
+                responsible person corrected after the fact, or a past
+                step's official email re-sent — including Step 1's memo,
+                which was wrongly disappearing for any programme that had
+                already moved past it. */}
+            {!isCompleted && isCurrent && !showAssignNext && (
               <button
                 onClick={() => setShowAssignNext(true)}
                 disabled={isPending}
@@ -347,12 +388,15 @@ function TimelineItem({
                 Mark complete & advance
               </button>
             )}
-            {isCurrent && meta?.emailTemplateCode && emailMode === "closed" && (
+            {meta && meta.emailTemplateCodes.length > 0 && emailMode === "closed" && (
               <button
-                onClick={() => setEmailMode("recipient")}
+                onClick={() => {
+                  if (meta.emailTemplateCodes.length === 1) setSelectedTemplateCode(meta.emailTemplateCodes[0]);
+                  setEmailMode("recipient");
+                }}
                 className="text-xs border border-navy-700 text-navy-800 px-3 py-1.5 rounded-sm hover:bg-navy-100"
               >
-                Compose {meta.emailTemplateCode} email
+                {stage.stageCode === "INITIATE" ? "Memo" : `Compose ${meta.emailTemplateCodes[0]} email`}
               </button>
             )}
             {!showDueForm && (
@@ -445,9 +489,39 @@ function TimelineItem({
 
         {emailMode === "recipient" && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
+            {meta && meta.emailTemplateCodes.length > 1 && (
+              <select
+                value={selectedTemplateCode}
+                onChange={(e) => setSelectedTemplateCode(e.target.value)}
+                className="w-full text-xs border border-line rounded-sm px-2 py-1.5 bg-white mb-1"
+              >
+                {meta.emailTemplateCodes.map((code) => {
+                  const t = EMAIL_TEMPLATES.find((t) => t.templateCode === code);
+                  return (
+                    <option key={code} value={code}>
+                      {code} — {t?.name ?? code}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) setRecipient(e.target.value);
+              }}
+              className="text-xs border border-line rounded-sm px-2 py-1.5 bg-white"
+            >
+              <option value="">— Choose from known directors/deans —</option>
+              {DIRECTOR_DIRECTORY.map((d) => (
+                <option key={d.email} value={d.email}>
+                  {d.title} {d.firstName} {d.lastName} ({d.position})
+                </option>
+              ))}
+            </select>
             <input
               type="email"
-              placeholder="recipient@aku.edu"
+              placeholder="or type any recipient@aku.edu"
               value={recipient}
               onChange={(e) => setRecipient(e.target.value)}
               className="text-xs border border-line rounded-sm px-2 py-1.5 flex-1 min-w-[200px]"
@@ -467,14 +541,24 @@ function TimelineItem({
 
         {emailMode === "compose" && (
           <div className="mt-3 border-t border-line pt-3 space-y-2">
-            <p className="text-xs text-ink-soft">
-              To: <span className="font-medium text-ink">{recipient}</span> — greeting personalized automatically. Review and edit before sending.
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-ink-soft shrink-0">To:</label>
+              <input
+                type="text"
+                value={recipient}
+                onChange={(e) => setRecipient(e.target.value)}
+                placeholder="recipient@aku.edu — add more, comma-separated"
+                className="flex-1 text-xs border border-line rounded-sm px-2 py-1.5 font-medium text-ink"
+              />
+            </div>
+            <p className="text-xs text-ink-soft italic">
+              Greeting personalized automatically from the first address above — review and edit the body before sending.
             </p>
             <div className="flex items-center gap-2">
               <label className="text-xs text-ink-soft shrink-0">Cc:</label>
               <input
                 type="text"
-                placeholder="optional, comma-separated (e.g. faisal.notta@aku.edu, farah.naz@aku.edu)"
+                placeholder="optional, comma-separated (e.g. faisal.notta@aku.edu, farahnaz.rizwan@aku.edu)"
                 value={ccInput}
                 onChange={(e) => setCcInput(e.target.value)}
                 className="flex-1 text-xs border border-line rounded-sm px-2 py-1.5"
@@ -680,7 +764,7 @@ function TimelineItem({
                       className="text-ink-soft hover:text-danger"
                       title="Delete this document"
                     >
-                      ✕
+                      Remove
                     </button>
                   )}
                 </li>
@@ -706,7 +790,7 @@ function TimelineItem({
               ref={fileInputRef}
               type="file"
               name="file"
-              accept=".doc,.docx,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
+              accept=".doc,.docx,.pdf,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
               className="hidden"
               required
               onChange={(e) => setSelectedFileName(e.target.files?.[0]?.name ?? null)}
@@ -732,16 +816,62 @@ function TimelineItem({
         <div className="mt-3 pt-3 border-t border-line">
           <button onClick={() => setShowNotes((v) => !v)} className="text-xs text-navy-800 hover:underline">
             {notes.length > 0 ? `${notes.length} note${notes.length === 1 ? "" : "s"}` : "Add a note"}
-            {showNotes ? " ▲" : " ▼"}
+            {showNotes ? " (hide)" : " (show)"}
           </button>
           {showNotes && (
             <div className="mt-2 space-y-2">
               {notes.map((n) => (
                 <div key={n.id} className="bg-paper-dim rounded-sm px-3 py-2 text-xs">
-                  <p className="text-ink">{n.content}</p>
-                  <p className="text-ink-soft mt-1">
-                    — {n.authorName}, {new Date(n.createdAt).toLocaleDateString()}
-                  </p>
+                  {editingNoteId === n.id ? (
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={editingNoteText}
+                        onChange={(e) => setEditingNoteText(e.target.value)}
+                        className="text-xs border border-line rounded-sm px-2 py-1 flex-1 min-w-[160px]"
+                      />
+                      <button
+                        onClick={handleSaveEditedNote}
+                        disabled={isPending || !editingNoteText.trim()}
+                        className="text-xs bg-navy-800 hover:bg-navy-900 text-white px-2 py-1 rounded-sm disabled:opacity-50"
+                      >
+                        Save
+                      </button>
+                      <button onClick={() => setEditingNoteId(null)} className="text-xs text-ink-soft hover:underline">
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-ink">{n.content}</p>
+                      <div className="flex items-center justify-between mt-1">
+                        <p className="text-ink-soft">
+                          — {n.authorName}, {formatDate(n.createdAt)}
+                          {n.updatedAt && ` — edited by ${n.authorName} on ${formatDate(n.updatedAt)}`}
+                        </p>
+                        {n.authorUserId === currentUserId && (
+                          <span className="flex gap-2 shrink-0">
+                            <button
+                              onClick={() => {
+                                setEditingNoteId(n.id);
+                                setEditingNoteText(n.content);
+                              }}
+                              className="text-ink-soft hover:text-navy-800 hover:underline"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDeleteNote(n.id)}
+                              disabled={isPending}
+                              className="text-ink-soft hover:text-danger hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
               <div className="flex flex-wrap gap-2">

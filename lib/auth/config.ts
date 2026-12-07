@@ -21,6 +21,7 @@ export const authConfigEdge: NextAuthConfig = {
         (session.user as any).id = token.id;
         (session.user as any).role = token.role;
         (session.user as any).region = token.region;
+        (session.user as any).mustChangePassword = token.mustChangePassword;
       }
       return session;
     },
@@ -84,6 +85,7 @@ export const authConfig: NextAuthConfig = {
           email: user.email,
           role: user.persistentRole,
           region: user.region ?? null,
+          mustChangePassword: user.mustChangePassword,
         };
       },
     }),
@@ -94,6 +96,7 @@ export const authConfig: NextAuthConfig = {
         token.role = (user as any).role;
         token.region = (user as any).region;
         token.id = (user as any).id;
+        token.mustChangePassword = (user as any).mustChangePassword;
       }
       return token;
     },
@@ -102,6 +105,7 @@ export const authConfig: NextAuthConfig = {
         (session.user as any).id = token.id;
         (session.user as any).role = token.role;
         (session.user as any).region = token.region;
+        (session.user as any).mustChangePassword = token.mustChangePassword;
       }
       return session;
     },

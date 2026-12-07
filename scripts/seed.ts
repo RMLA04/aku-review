@@ -8,11 +8,15 @@ import {
   workflowStages,
   emailTemplates,
   reminderRules,
+  cycleRoleAssignments,
+  programs,
 } from "../lib/db/schema";
 import {
   WORKFLOW_STAGE_TEMPLATE,
+  WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS,
   EMAIL_TEMPLATES,
   GENERIC_REMINDER_OFFSET_DAYS,
+  REGION_REMINDER_CONTACT,
 } from "../lib/db/seed-data";
 import { seedFromMasterDataset } from "./seed-master-dataset";
 
@@ -30,8 +34,8 @@ async function main() {
     // account per explicit instruction (2026-08-18).
     { name: "Faisal Nota", email: "faisal.notta@aku.edu", persistentRole: "ADMIN" as const, region: null },
     { name: "Adolat", email: "adolatrahimsho@gmail.com", persistentRole: "ADMIN" as const, region: null },
-    { name: "Farah Naz", email: "farah.naz@aku.edu", persistentRole: "QAA_REGIONAL" as const, region: "PK" as const },
-    { name: "Angelus", email: "angelus@aku.edu", persistentRole: "QAA_REGIONAL" as const, region: "EA" as const },
+    { name: "Farah Naz", email: "farahnaz.rizwan@aku.edu", persistentRole: "QAA_REGIONAL" as const, region: "PK" as const },
+    { name: "Angelus", email: "angelus.ngatunga@aku.edu", persistentRole: "QAA_REGIONAL" as const, region: "EA" as const },
     // Lojvar Tufalonova: assigned UK region (2026-08-18 admin decision) —
     // ISMC/UK programmes had no regional coordinator before this.
     { name: "Lojvar Tufalonova", email: "lojvar.tufalonova2@aku.edu", persistentRole: "QAA_REGIONAL" as const, region: "UK" as const },
@@ -64,6 +68,21 @@ async function main() {
     .set({ name: "Faisal Nota", persistentRole: "ADMIN" })
     .where(eq(users.email, "faisal.notta@aku.edu"));
   console.log("  Confirmed faisal.notta@aku.edu is the primary administrator account.");
+
+  // ---- Real email corrections (2026-08-19): update already-seeded rows
+  // in place, since a person's email changing shouldn't lose their
+  // history (assignments, milestones, etc. are keyed by user ID). --------
+  const emailCorrections: [string, string][] = [
+    ["farah.naz@aku.edu", "farahnaz.rizwan@aku.edu"],
+    ["angelus@aku.edu", "angelus.ngatunga@aku.edu"],
+  ];
+  for (const [oldEmail, newEmail] of emailCorrections) {
+    const [existingOld] = await db.select().from(users).where(eq(users.email, oldEmail)).limit(1);
+    if (existingOld) {
+      await db.update(users).set({ email: newEmail }).where(eq(users.email, oldEmail));
+      console.log(`  Updated email: ${oldEmail} → ${newEmail}`);
+    }
+  }
 
   // ---- Email templates -----------------------------------------------------
   await db
@@ -103,12 +122,17 @@ async function main() {
 
   console.log(`Email templates seeded/synced (${EMAIL_TEMPLATES.length}).`);
 
-  // ---- Reminder rules: generic 10/7/3/1-day-before, per stage that has an
+  // ---- Reminder rules: 7/3/1-day-before, per stage that has an
   // associated email template. See seed-data.ts for why these numbers are
-  // a stand-in, not sourced from official policy wording. -----------------
+  // a stand-in, not sourced from official policy wording. Covers both
+  // Cycle 1's 21 steps and Cycle 2+'s 5 additional QARC Response steps. --
   let reminderRulesCreated = 0;
-  for (const stage of WORKFLOW_STAGE_TEMPLATE) {
-    if (!stage.emailTemplateCode) continue;
+  const allStageDefsForReminders = [
+    ...WORKFLOW_STAGE_TEMPLATE,
+    ...WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS.filter((s) => s.stageCode.startsWith("QARC_RESPONSE_")),
+  ];
+  for (const stage of allStageDefsForReminders) {
+    if (stage.emailTemplateCodes.length === 0) continue;
 
     const [existing] = await db
       .select()
@@ -126,10 +150,10 @@ async function main() {
         stageCode: stage.stageCode,
         timing: "before",
         offsetDays,
-        templateCode: stage.emailTemplateCode,
+        templateCode: stage.emailTemplateCodes[0], // primary template where a stage offers more than one
         label: `${offsetDays}-day reminder — ${stage.title}`,
         sourceNote:
-          "Generic interval per admin decision (2026-08-13) — not sourced from official AKU policy wording. Replace with a stage-specific interval once confirmed.",
+          "Generic interval per admin decision (2026-08-21: 7/3/1 days) — not sourced from official AKU policy wording. Replace with a stage-specific interval once confirmed.",
       });
       reminderRulesCreated++;
     }
@@ -137,8 +161,13 @@ async function main() {
   console.log(`Reminder rules seeded: ${reminderRulesCreated} (or already present).`);
 
   // ---- Clean up reminder rules left over from the old (pre 2026-08-13)
-  // workflow stage codes — harmless if left, but tidied up for clarity. ----
-  const currentStageCodes = WORKFLOW_STAGE_TEMPLATE.map((s) => s.stageCode);
+  // workflow stage codes — harmless if left, but tidied up for clarity.
+  // Must include Cycle 2+'s QARC_RESPONSE_Yn codes too, or this deletes
+  // the rules we just created for them. ----
+  const currentStageCodes = [
+    ...WORKFLOW_STAGE_TEMPLATE.map((s) => s.stageCode),
+    ...WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS.map((s) => s.stageCode),
+  ];
   const staleDeleted = await db
     .delete(reminderRules)
     .where(notInArray(reminderRules.stageCode, currentStageCodes))
@@ -199,6 +228,53 @@ async function main() {
   // re-derives ALL programme data every run — see seed-master-dataset.ts
   // for the full transformation and its documented approximations.
   await seedFromMasterDataset();
+
+  // Real data integration complete.
+
+  // ---------------------------------------------------------------------
+  // Step 1 auto-assignment by region (2026-08-20): every active cycle's
+  // first step gets the region's QAA coordinator explicitly assigned
+  // (Farah for Pakistan, Angelus for East Africa) — matches real
+  // operational practice, and matches what new cycles get automatically
+  // via addNewCycle. Idempotent: skips any stage that already has an
+  // assignment.
+  // ---------------------------------------------------------------------
+  {
+    const activeCycles = await db.select().from(reviewCycles).where(eq(reviewCycles.status, "active"));
+    let autoAssignedCount = 0;
+    for (const c of activeCycles) {
+      const [firstStage] = await db
+        .select()
+        .from(workflowStages)
+        .where(and(eq(workflowStages.reviewCycleId, c.id), eq(workflowStages.sequenceNumber, 1)))
+        .limit(1);
+      if (!firstStage?.ownerRole) continue;
+
+      const [program] = await db.select().from(programs).where(eq(programs.id, c.programId)).limit(1);
+      const regionalEmail = REGION_REMINDER_CONTACT[program?.region as "PK" | "EA" | "UK"];
+      if (!regionalEmail) continue; // UK has no auto-assign contact — left as-is
+
+      const existing = await db
+        .select()
+        .from(cycleRoleAssignments)
+        .where(and(eq(cycleRoleAssignments.reviewCycleId, c.id), eq(cycleRoleAssignments.role, firstStage.ownerRole)))
+        .limit(1);
+      if (existing.length > 0) continue;
+
+      const [regionalUser] = await db.select().from(users).where(eq(users.email, regionalEmail)).limit(1);
+      if (!regionalUser) continue;
+
+      await db.insert(cycleRoleAssignments).values({
+        reviewCycleId: c.id,
+        role: firstStage.ownerRole,
+        userId: regionalUser.id,
+      });
+      autoAssignedCount++;
+    }
+    if (autoAssignedCount > 0) {
+      console.log(`Auto-assigned Step 1 to the regional coordinator on ${autoAssignedCount} active cycle(s).`);
+    }
+  }
 
   console.log("Done.");
   process.exit(0);

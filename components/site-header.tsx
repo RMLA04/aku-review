@@ -20,32 +20,48 @@ export async function SiteHeader() {
     | undefined;
 
   return (
-    <header className="sticky top-0 z-30 bg-navy-900 border-b-4 border-maroon-700 shadow-md">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center justify-between h-16">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-gold-500 text-navy-900 font-display font-semibold flex items-center justify-center text-sm">
+    <header className="sticky top-0 z-30 bg-white shadow-sm">
+      {/* Thin institutional strip — matches the real site's green utility
+          bar above the main white nav row. */}
+      <div className="bg-maroon-700 h-2" aria-hidden />
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center justify-between h-20">
+        <div className="flex items-center gap-4">
+          <div className="h-12 w-12 rounded-full border-2 border-maroon-700 text-maroon-700 font-display font-semibold flex items-center justify-center text-sm shrink-0">
             AKU
           </div>
           <div className="leading-tight">
-            <Link href="/dashboard" className="font-display text-white text-base tracking-tight">
+            <Link href="/dashboard" className="font-display text-ink text-lg tracking-tight">
               Programme Review System
             </Link>
-            <p className="text-navy-100/60 text-[11px]">Academic Quality Framework — Policy 030</p>
+            <p className="text-ink-soft text-[11px] italic">Academic Quality Framework — Policy 030</p>
           </div>
         </div>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm text-navy-100">
-          <Link href="/dashboard" className="hover:text-gold-500 transition-colors">
+        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-ink">
+          <Link
+            href="/dashboard"
+            className="pb-1 border-b-2 border-transparent hover:border-maroon-700 hover:text-maroon-700 transition-colors"
+          >
             Dashboard
           </Link>
-          <Link href="/programs" className="hover:text-gold-500 transition-colors">
+          <Link
+            href="/programs"
+            className="pb-1 border-b-2 border-transparent hover:border-maroon-700 hover:text-maroon-700 transition-colors"
+          >
             Programmes
           </Link>
-          <Link href="/milestones" className="hover:text-gold-500 transition-colors">
+          <Link
+            href="/milestones"
+            className="pb-1 border-b-2 border-transparent hover:border-maroon-700 hover:text-maroon-700 transition-colors"
+          >
             Milestones
           </Link>
           {user?.role === "ADMIN" && (
-            <Link href="/admin/users" className="hover:text-gold-500 transition-colors">
+            <Link
+              href="/admin/users"
+              className="pb-1 border-b-2 border-transparent hover:border-maroon-700 hover:text-maroon-700 transition-colors"
+            >
               Users
             </Link>
           )}
@@ -54,8 +70,8 @@ export async function SiteHeader() {
         <div className="flex items-center gap-4">
           {user && (
             <div className="text-right hidden sm:block">
-              <p className="text-sm text-white leading-none">{user.name}</p>
-              <p className="text-[11px] text-navy-100/60 mt-0.5">
+              <p className="text-sm text-ink leading-none font-medium">{user.name}</p>
+              <p className="text-[11px] text-ink-soft mt-1">
                 {ROLE_LABELS[user.role ?? ""] ?? user.role}
                 {user.region ? ` · ${user.region}` : ""}
               </p>
@@ -69,7 +85,7 @@ export async function SiteHeader() {
           >
             <button
               type="submit"
-              className="text-xs rounded-sm border border-navy-100/30 text-navy-100 px-3 py-1.5 hover:bg-navy-800 transition-colors"
+              className="text-xs border border-line text-ink-soft px-3 py-1.5 hover:border-maroon-700 hover:text-maroon-700 transition-colors"
             >
               Sign out
             </button>
