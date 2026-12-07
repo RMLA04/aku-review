@@ -17,35 +17,83 @@ export const WORKFLOW_STAGE_TEMPLATE: {
     | "QAI_TEAM"
     | "PROVOST"
     | null;
-  emailTemplateCode: string | null;
+  // Plural, since a step can legitimately have more than one valid
+  // official email depending on outcome (e.g. Step 7: QARC finds the SAR
+  // complete and sends it for review, OR finds it incomplete and sends it
+  // back for revision — two different real templates, same step).
+  emailTemplateCodes: string[];
 }[] = [
   // Steps 1-3 unchanged, per explicit instruction (2026-08-13 change request).
-  { sequenceNumber: 1, stageCode: "INITIATE", title: "Initiate periodic programme review", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCode: "T0" },
-  { sequenceNumber: 2, stageCode: "SELECT_SA_GROUP", title: "Select self-assessment group", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCode: null },
-  { sequenceNumber: 3, stageCode: "SA_TRAINING", title: "Training of self-assessment group", ownerRole: "SAR_CHAIR", emailTemplateCode: "T1" },
+  // Step 1 uses the real Memorandum (2026-08-21) via a dedicated "Memo"
+  // button, not the generic compose-email flow — see MEMO in EMAIL_TEMPLATES.
+  { sequenceNumber: 1, stageCode: "INITIATE", title: "Initiate periodic programme review", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCodes: ["MEMO"] },
+  { sequenceNumber: 2, stageCode: "SELECT_SA_GROUP", title: "Select self-assessment group", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCodes: [] },
+  { sequenceNumber: 3, stageCode: "SA_TRAINING", title: "Training of self-assessment group", ownerRole: "SAR_CHAIR", emailTemplateCodes: ["T1"] },
 
   // From step 4 onward: updated 2026-08-13. No official "support/questions"
   // template was provided for step 4 — left without an automated email
   // rather than inventing wording (flagged to the admin).
-  { sequenceNumber: 4, stageCode: "REPORT_REMINDER_1_SUPPORT", title: "First report reminder / support check-in", ownerRole: "SAR_CHAIR", emailTemplateCode: null },
-  { sequenceNumber: 5, stageCode: "REPORT_REMINDER_2_NOMINATIONS", title: "Report + external reviewer nominations reminder", ownerRole: "SAR_CHAIR", emailTemplateCode: "T2" },
-  { sequenceNumber: 6, stageCode: "QAI_REVIEW_REPORT", title: "QAI team reviews report", ownerRole: "QAI_TEAM", emailTemplateCode: null },
-  { sequenceNumber: 7, stageCode: "RELEASE_REPORT_TO_QARC", title: "Release report to QARC", ownerRole: "SAR_CHAIR", emailTemplateCode: "T3" },
-  { sequenceNumber: 8, stageCode: "EMAIL_VP_REVIEWER_NAMES", title: "Email VP about external reviewer names", ownerRole: "QAI_TEAM", emailTemplateCode: "T_VP_NOMINATION" },
-  { sequenceNumber: 9, stageCode: "EXTERNAL_REVIEWERS_SELECTED", title: "External reviewers selected", ownerRole: "PROVOST", emailTemplateCode: "T5" },
-  { sequenceNumber: 10, stageCode: "RELEASE_DOCS_TO_REVIEWERS", title: "Release documents to external review team", ownerRole: "QAI_TEAM", emailTemplateCode: "T6" },
-  { sequenceNumber: 11, stageCode: "TRAIN_EXTERNAL_REVIEWERS", title: "Training of external review team", ownerRole: "EXTERNAL_REVIEWER", emailTemplateCode: null },
-  { sequenceNumber: 12, stageCode: "SITE_VISIT", title: "Site visit", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCode: null },
-  { sequenceNumber: 13, stageCode: "PEER_REVIEW_REPORT", title: "Peer review report (PAR)", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCode: null },
-  { sequenceNumber: 14, stageCode: "SUBMIT_PAR_TO_DEAN", title: "Submit peer review report to Dean", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCode: "T7" },
-  { sequenceNumber: 15, stageCode: "DEAN_EVALUATE_RESPONSE_RIP", title: "Dean evaluates report, develops response & RIP", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCode: null },
-  { sequenceNumber: 16, stageCode: "QARC_SIGNOFF_PAR_RIP", title: "QARC sign-off on peer review report and RIP", ownerRole: "QARC_MEMBER", emailTemplateCode: "T9" },
-  { sequenceNumber: 17, stageCode: "ANNUAL_MONITORING_Y1", title: "Annual self-monitoring — Year 1", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCode: "T8" },
-  { sequenceNumber: 18, stageCode: "ANNUAL_MONITORING_Y2", title: "Annual self-monitoring — Year 2", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCode: "T8" },
-  { sequenceNumber: 19, stageCode: "ANNUAL_MONITORING_Y3", title: "Annual self-monitoring — Year 3", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCode: "T8" },
-  { sequenceNumber: 20, stageCode: "ANNUAL_MONITORING_Y4", title: "Annual self-monitoring — Year 4", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCode: "T8" },
-  { sequenceNumber: 21, stageCode: "ANNUAL_MONITORING_Y5", title: "Annual self-monitoring — Year 5", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCode: "T8" },
+  { sequenceNumber: 4, stageCode: "REPORT_REMINDER_1_SUPPORT", title: "First report reminder / support check-in", ownerRole: "SAR_CHAIR", emailTemplateCodes: [] },
+  // Renamed "SAR Report" per explicit instruction (2026-08-21).
+  { sequenceNumber: 5, stageCode: "REPORT_REMINDER_2_NOMINATIONS", title: "SAR Report", ownerRole: "SAR_CHAIR", emailTemplateCodes: ["T2"] },
+  { sequenceNumber: 6, stageCode: "QAI_REVIEW_REPORT", title: "QAI team reviews report", ownerRole: "QAI_TEAM", emailTemplateCodes: [] },
+  // Two real outcomes per Step_Wise_Template.docx (2026-08-21): T3 (sent
+  // for completeness review) and T4 (sent back — incomplete, needs
+  // revision). A third outcome ("SAR accepted without changes," referenced
+  // as "pg 9" in that source) has no template text available — not
+  // included rather than invented.
+  { sequenceNumber: 7, stageCode: "RELEASE_REPORT_TO_QARC", title: "Release report to QARC", ownerRole: "SAR_CHAIR", emailTemplateCodes: ["T3", "T4"] },
+  { sequenceNumber: 8, stageCode: "EMAIL_VP_REVIEWER_NAMES", title: "Email VP about external reviewer names", ownerRole: "QAI_TEAM", emailTemplateCodes: ["T_VP_NOMINATION"] },
+  { sequenceNumber: 9, stageCode: "EXTERNAL_REVIEWERS_SELECTED", title: "External reviewers selected", ownerRole: "PROVOST", emailTemplateCodes: ["T5"] },
+  { sequenceNumber: 10, stageCode: "RELEASE_DOCS_TO_REVIEWERS", title: "Release documents to external review team", ownerRole: "QAI_TEAM", emailTemplateCodes: ["T6"] },
+  { sequenceNumber: 11, stageCode: "TRAIN_EXTERNAL_REVIEWERS", title: "Training of external review team", ownerRole: "EXTERNAL_REVIEWER", emailTemplateCodes: [] },
+  { sequenceNumber: 12, stageCode: "SITE_VISIT", title: "Site visit", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCodes: [] },
+  { sequenceNumber: 13, stageCode: "PEER_REVIEW_REPORT", title: "Peer review report (PAR)", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCodes: [] },
+  { sequenceNumber: 14, stageCode: "SUBMIT_PAR_TO_DEAN", title: "Submit peer review report to Dean", ownerRole: "REVIEW_TEAM_CHAIR", emailTemplateCodes: ["T7"] },
+  { sequenceNumber: 15, stageCode: "DEAN_EVALUATE_RESPONSE_RIP", title: "Dean evaluates report, develops response & RIP", ownerRole: "DEAN_OR_ENTITY_HEAD", emailTemplateCodes: [] },
+  // T9 moved off this step (2026-08-21) — per Step_Wise_Template.docx, T9
+  // is specifically for QARC's response after each annual self-monitoring
+  // year (the new QARC_RESPONSE_Yn steps below), not this one-time sign-off.
+  // No confirmed template exists for this exact moment — left unmapped.
+  { sequenceNumber: 16, stageCode: "QARC_SIGNOFF_PAR_RIP", title: "QARC sign-off on peer review report and RIP", ownerRole: "QARC_MEMBER", emailTemplateCodes: [] },
+  { sequenceNumber: 17, stageCode: "ANNUAL_MONITORING_Y1", title: "Annual self-monitoring — Year 1", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCodes: ["T8"] },
+  { sequenceNumber: 18, stageCode: "ANNUAL_MONITORING_Y2", title: "Annual self-monitoring — Year 2", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCodes: ["T8"] },
+  { sequenceNumber: 19, stageCode: "ANNUAL_MONITORING_Y3", title: "Annual self-monitoring — Year 3", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCodes: ["T8"] },
+  { sequenceNumber: 20, stageCode: "ANNUAL_MONITORING_Y4", title: "Annual self-monitoring — Year 4", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCodes: ["T8"] },
+  { sequenceNumber: 21, stageCode: "ANNUAL_MONITORING_Y5", title: "Annual self-monitoring — Year 5", ownerRole: "PROGRAMME_DIRECTOR", emailTemplateCodes: ["T8"] },
 ];
+
+// ---------------------------------------------------------------------------
+// CYCLE 2+ STAGE TEMPLATE
+//
+// Per explicit instruction (2026-08-21): Cycle 1 stays exactly as above
+// (21 steps, unchanged). From Cycle 2 onward, a QARC Response step (T9,
+// per Step_Wise_Template.docx) is added immediately after each annual
+// self-monitoring year — 26 steps total. Applies to every real programme's
+// Cycle 2+ (including the 6 already restored from real history) and to
+// any future cycle created via "Add cycle."
+// ---------------------------------------------------------------------------
+
+function buildCycle2PlusTemplate() {
+  const upToFirstAnnualYear = WORKFLOW_STAGE_TEMPLATE.filter((s) => s.sequenceNumber <= 17);
+  const result = [...upToFirstAnnualYear];
+  for (let year = 1; year <= 5; year++) {
+    result.push({
+      sequenceNumber: 0, // renumbered below
+      stageCode: `QARC_RESPONSE_Y${year}`,
+      title: `QARC response — Year ${year}`,
+      ownerRole: "QARC_MEMBER" as const,
+      emailTemplateCodes: ["T9"],
+    });
+    if (year < 5) {
+      const nextYear = WORKFLOW_STAGE_TEMPLATE.find((s) => s.stageCode === `ANNUAL_MONITORING_Y${year + 1}`)!;
+      result.push({ ...nextYear });
+    }
+  }
+  return result.map((s, i) => ({ ...s, sequenceNumber: i + 1 }));
+}
+
+export const WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS = buildCycle2PlusTemplate();
 
 // Removed per 2026-08-13 change request as obsolete: old GATHER_EVIDENCE,
 // PREPARE_SAR, ESTABLISH_SCHEDULE, and PRESENT_TO_COUNCIL. Note:
@@ -78,6 +126,27 @@ export const EMAIL_TEMPLATES: {
     ccRoles: ["QARC_CHAIR"],
     requiredAttachments: [],
     isDraftedNotOfficial: true,
+  },
+  {
+    // Real official memorandum (2026-08-21) — used exclusively on Step 1
+    // (INITIATE), replacing the earlier drafted T0. Sent via a dedicated
+    // "Memo" button (not the generic "Compose email" flow), but built on
+    // the same compose → edit → send machinery. One adaptation from the
+    // source: the source document had a specific worked example baked in
+    // ("May 16th from 9:00 AM-12:00 Noon East Africa time") rather than a
+    // bracketed placeholder like the rest of the memo — generalized to
+    // {{training_date_time}} since that exact date belongs to one past
+    // instance, not a reusable template.
+    templateCode: "MEMO",
+    name: "Memorandum — SAR Initiation",
+    triggerStageCode: "INITIATE",
+    subjectPattern: "Memo for {{program_name}} programme due for 1st Self-Assessment Review (SAR) in {{year}}",
+    bodyPattern:
+      "MEMORANDUM\n\nTo: {{dean_name}}, {{entity_name}}\n\nFrom: {{vp_qtl_name}}, VP QTL_net\n\nCc: {{provost_name}} (Provost), {{programme_director_name}} (Programme Director), {{qai_director_name}} (Director QAI)\n\nDate: {{current_date}}\n\nSubject: Memo for {{program_name}} programme due for 1st Self-Assessment Review (SAR) in {{year}}\n\nDear Dr. {{dean_last_name}},\n\nThe {{program_name}} programme(s) of the {{entity_name}} are/is due for the 1st Self-Assessment Review (SAR) in {{year}}.\n\n1. AKU's Academic Quality Framework (AQF) policy #030 (section 4.0) requires all academic entities to engage in periodic programme reviews every five years involving self-assessment, external peer review and monitoring of resulting improvement plans through an annual self-monitoring process.\n\n2. The Dean initiates the process of periodic programme review with QTL_net and engages the relevant Programme Directors/Assistant/Associate Dean.\n\n3. As per AQF, the self-assessment group comprises 4-5 faculty members, 1-2 support staff, and two student representatives per programme.\n\n4. Self-Assessment of your programme(s) will begin with the orientation and training of the self-assessment group on the date to be agreed upon by your entity and QTL_net. The initial training is of 3 hours to orient members to apply the AQF. I understand you'd like this done on {{training_date_time}}. Please coordinate with Faisal Notta, Associate Director QTL_net so that the training is done as planned.\n\n5. Those responsible for the Programme such as the Programme Director and/or the Assistant/Associate Dean Chair the SAR committee and are responsible for submitting the self-assessment report and improvement plan to the Dean.\n\n6. The final Self-Assessment Report (SAR), post full faculty consultation and approval by the Dean, is expected to be submitted to the Quality Assurance Review Committee (QARC) within four to six months of the SAR training to ensure its completeness and onward submission for peer review to be completed by the end of this year. As per the guidance sheet on cyclical review provided to you (attached), completeness will be judged by QARC using the following criteria:\n\n- The SAR addresses all 18 cells in AKU's AQF#030 (IUCEA Road Map, Volume 1, p.36), and provides a substantial array of evidence to support the findings of the Report;\n- The SAR clearly defines the strengths and weaknesses of the Programme(s); and\n- The contents of the proposed Improvement Plan (Action Plan) are closely aligned with the identified weaknesses, and the proposed actions are SMART (specific, measurable, achievable, realistic and time-bound).",
+    senderRole: "VP_QTL",
+    recipientRole: "DEAN_OR_ENTITY_HEAD",
+    ccRoles: ["PROVOST", "PROGRAMME_DIRECTOR", "QAI_NET_DIRECTOR"],
+    requiredAttachments: ["Guidance sheet on cyclical review", "What constitutes a complete SAR"],
   },
   {
     templateCode: "T1",
@@ -286,12 +355,21 @@ export function lookupDirector(email: string) {
 // list is deliberately just the three named people, nothing more.
 // ---------------------------------------------------------------------------
 export const MILESTONE_TEAM_OVERVIEW_EMAILS = [
-  "angelus@aku.edu",
-  "farah.naz@aku.edu",
+  "angelus.ngatunga@aku.edu",
+  "farahnaz.rizwan@aku.edu",
   "lojvar.tufalonova2@aku.edu",
 ];
 
-export const GENERIC_REMINDER_OFFSET_DAYS = [10, 7, 3, 1] as const;
+export const ENTITY_NAMES: Record<string, string> = {
+  FAS: "Faculty of Arts and Sciences",
+  GSMC: "Graduate School of Media and Communications",
+  IED: "Institute for Educational Development",
+  ISMC: "Institute for the Study of Muslim Civilisations",
+  MC: "Medical College",
+  SONAM: "School of Nursing and Midwifery",
+};
+
+export const GENERIC_REMINDER_OFFSET_DAYS = [7, 3, 1] as const; // per explicit instruction (2026-08-21)
 
 // ---------------------------------------------------------------------------
 // STAND-IN RECIPIENTS
@@ -306,8 +384,8 @@ export const GENERIC_REMINDER_OFFSET_DAYS = [10, 7, 3, 1] as const;
 // ---------------------------------------------------------------------------
 
 export const REGION_REMINDER_CONTACT: Record<string, string> = {
-  PK: "farah.naz@aku.edu",
-  EA: "angelus@aku.edu",
+  PK: "farahnaz.rizwan@aku.edu",
+  EA: "angelus.ngatunga@aku.edu",
 };
 
 export const ADMIN_REMINDER_CC = "adolatrahimsho@gmail.com";

@@ -1,24 +1,31 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { auth, canManageProgram } from "@/lib/auth";
 import { SiteHeader } from "@/components/site-header";
 import { getProgramWithActiveCycle } from "@/lib/db/queries";
 import { WorkflowTimeline } from "@/components/workflow-timeline";
+import { AddCycleButton } from "@/components/add-cycle-button";
+import { formatDateTime } from "@/lib/utils/format";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 
 export default async function ProgramDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ cycle?: string }>;
 }) {
   const { id } = await params;
+  const { cycle: cycleParam } = await searchParams;
   const session = await auth();
-  const user = session!.user as { role: string; region: string | null };
+  const user = session!.user as { id: string; role: string; region: string | null };
 
-  const data = await getProgramWithActiveCycle(id);
+  const requestedCycleNumber = cycleParam ? parseInt(cycleParam, 10) : undefined;
+  const data = await getProgramWithActiveCycle(id, requestedCycleNumber);
   if (!data) notFound();
 
-  const { program, cycle, stages, artifacts, emails, roleAssignments, stageNotes, scheduledEmails } = data;
+  const { program, cycle, stages, artifacts, emails, roleAssignments, stageNotes, scheduledEmails, allCycles } = data;
   const canManage = canManageProgram(user.role as any, user.region, program.region);
   const internalUsers = (await db.select().from(users)).map((u) => ({
     id: u.id,
@@ -38,11 +45,43 @@ export default async function ProgramDetailPage({
             <p className="text-xs uppercase tracking-wider text-maroon-700 font-medium">
               {program.entityShortCode} · {program.region}
             </p>
-            <h1 className="font-display text-3xl text-navy-900 mt-1">{program.name}</h1>
+            <h1 className="font-display text-page-title text-ink mt-1">{program.name}</h1>
             <p className="text-ink-soft mt-1">
               {program.entityName} · {program.level} · Commenced {program.yearOfCommencement}
             </p>
           </div>
+
+          {/* Cycle 1 / Cycle 2 tabs — only shown when a programme genuinely
+              has more than one cycle on record. Defaults to the active
+              cycle; older, completed cycles stay one click away, never
+              replacing the current view. */}
+          {allCycles.length > 1 && (
+            <div className="flex items-center justify-between gap-4 mb-6 border-b border-line">
+              <div className="flex items-center gap-1">
+                {allCycles.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/programs/${program.id}?cycle=${c.cycleNumber}`}
+                    className={`px-4 py-2 text-sm border-b-2 -mb-px transition-colors ${
+                      cycle?.id === c.id
+                        ? "border-maroon-700 text-maroon-700 font-medium"
+                        : "border-transparent text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    Cycle {c.cycleNumber}
+                    {c.status === "completed" && " (Completed)"}
+                    {c.status === "active" && " (Active)"}
+                  </Link>
+                ))}
+              </div>
+              {canManage && <AddCycleButton programId={program.id} />}
+            </div>
+          )}
+          {allCycles.length === 1 && canManage && (
+            <div className="flex justify-end mb-4">
+              <AddCycleButton programId={program.id} />
+            </div>
+          )}
 
           {!cycle ? (
             <div className="bg-white rounded-sm border border-line shadow-sm px-6 py-10 text-center text-ink-soft">
@@ -74,6 +113,7 @@ export default async function ProgramDetailPage({
                     internalUsers={internalUsers}
                     documents={artifacts}
                     notes={stageNotes}
+                    currentUserId={user.id}
                   />
                 </section>
               )}
@@ -93,6 +133,7 @@ export default async function ProgramDetailPage({
                   internalUsers={internalUsers}
                   documents={artifacts}
                   notes={stageNotes}
+                  currentUserId={user.id}
                 />
               </section>
 
@@ -163,13 +204,7 @@ export default async function ProgramDetailPage({
                           <p className="text-ink-soft text-xs mt-0.5">
                             To: {(e.recipients as string[]).join(", ")}
                             {" · "}
-                            {new Date(e.sentAt ?? e.createdAt).toLocaleString(undefined, {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {formatDateTime(e.sentAt ?? e.createdAt)}
                           </p>
                           {e.failureReason && (
                             <p className="text-danger text-xs mt-0.5">{e.failureReason}</p>
@@ -206,7 +241,7 @@ export default async function ProgramDetailPage({
                           </div>
                           <p className="text-ink-soft text-xs mt-0.5">
                             To: {(s.recipientTo as string[]).join(", ")} · Scheduled for{" "}
-                            {new Date(s.scheduledForUtc).toLocaleString()} ({s.senderTimezone} time)
+                            {formatDateTime(s.scheduledForUtc)} ({s.senderTimezone} time)
                           </p>
                         </li>
                       ))}

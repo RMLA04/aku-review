@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 export function LoginForm({
   action,
@@ -14,7 +15,7 @@ export function LoginForm({
   const [mode, setMode] = useState<"user" | "admin">("user");
 
   return (
-    <div className="bg-paper rounded-sm shadow-xl border-t-4 border-gold-500 p-8">
+    <div className="bg-paper rounded-sm shadow-sm border border-line border-t-2 border-maroon-700 p-8">
       <h2 className="font-display text-xl text-maroon-800 mb-1">Sign in</h2>
       <p className="text-sm text-ink-soft mb-6">
         Choose how you'd like to sign in, then enter your account details.
@@ -76,7 +77,7 @@ export function LoginForm({
             type="email"
             required
             autoComplete="email"
-            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-gold-600"
+            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-maroon-700"
             placeholder="you@aku.edu"
           />
         </div>
@@ -90,17 +91,23 @@ export function LoginForm({
             type="password"
             required
             autoComplete="current-password"
-            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-gold-600"
+            className="w-full rounded-sm border border-line bg-white px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-maroon-700"
             placeholder="••••••••"
           />
         </div>
         <button
           type="submit"
-          className="w-full rounded-sm bg-maroon-700 hover:bg-maroon-800 text-white font-medium py-2.5 transition-colors"
+          className="hover-lift w-full rounded-sm bg-maroon-700 hover:bg-maroon-800 text-white font-medium py-2.5 transition-colors"
         >
           Sign in as {mode === "admin" ? "administrator" : "team member"}
         </button>
       </form>
+
+      <p className="text-xs text-center mt-3">
+        <Link href="/forgot-password" className="text-ink-soft hover:text-maroon-700 hover:underline">
+          Forgot your password?
+        </Link>
+      </p>
 
       <p className="text-xs text-ink-soft mt-5 text-center">
         No account? Ask your administrator to add you under Users.

@@ -15,9 +15,10 @@ import { MilestoneFeedbackThread } from "@/components/milestone-feedback-thread"
 import { MilestoneProgress } from "@/components/milestone-progress";
 import { AdminMilestoneUserCard } from "@/components/admin-milestone-user-card";
 
+import { formatDate as formatDateUTC } from "@/lib/utils/format";
 function formatDate(d: Date | string | null) {
   if (!d) return "No deadline";
-  return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return formatDateUTC(d);
 }
 
 function isOverdue(m: { deadline: Date | string | null; status: string }) {
@@ -59,7 +60,7 @@ export default async function MilestonesPage() {
       <SiteHeader />
       <main className="flex-1 bg-paper-dim">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
-          <h1 className="font-display text-3xl text-navy-900 mb-1">Milestones</h1>
+          <h1 className="font-display text-page-title text-ink mb-1">Milestones</h1>
           <p className="text-ink-soft mb-8">
             Annual goals — distinct from workflow tasks, which follow the official review process.
           </p>

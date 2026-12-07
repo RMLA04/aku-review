@@ -19,7 +19,7 @@ export default async function AdminUsersPage() {
       <SiteHeader />
       <main className="flex-1 bg-paper-dim">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
-          <h1 className="font-display text-3xl text-navy-900 mb-1">Users</h1>
+          <h1 className="font-display text-page-title text-ink mb-1">Users</h1>
           <p className="text-ink-soft mb-8">
             Manage who has access and what role they hold, and see each person's operational
             load — programmes they're responsible for and their milestone status.
@@ -27,14 +27,14 @@ export default async function AdminUsersPage() {
 
           <div className="bg-white rounded-sm border border-line shadow-sm mb-10 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-navy-900 text-navy-100 text-left">
+              <thead className="bg-paper-dim text-ink border-b-2 border-line text-left">
                 <tr>
-                  <th className="px-6 py-3 font-medium">Name</th>
-                  <th className="px-6 py-3 font-medium">Role</th>
-                  <th className="px-6 py-3 font-medium">Region</th>
-                  <th className="px-6 py-3 font-medium">Programmes</th>
-                  <th className="px-6 py-3 font-medium">Milestones</th>
-                  <th className="px-6 py-3 font-medium">Active</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Name</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Role</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Region</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Programmes</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Milestones</th>
+                  <th className="px-6 py-3 font-medium text-xs uppercase tracking-wider text-ink-soft">Active</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

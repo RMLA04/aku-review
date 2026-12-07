@@ -15,7 +15,7 @@ import {
   stageNotes,
   users,
 } from "../lib/db/schema";
-import { WORKFLOW_STAGE_TEMPLATE, DIRECTOR_DIRECTORY } from "../lib/db/seed-data";
+import { WORKFLOW_STAGE_TEMPLATE, WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS, DIRECTOR_DIRECTORY, ENTITY_NAMES } from "../lib/db/seed-data";
 import { eq } from "drizzle-orm";
 
 // ---------------------------------------------------------------------------
@@ -35,15 +35,6 @@ function clean(val: unknown): string | null {
   const s = String(val).trim();
   return s.length === 0 ? null : s;
 }
-
-const ENTITY_NAMES: Record<string, string> = {
-  FAS: "Faculty of Arts and Sciences",
-  GSMC: "Graduate School of Media and Communications",
-  IED: "Institute for Educational Development",
-  ISMC: "Institute for the Study of Muslim Civilisations",
-  MC: "Medical College",
-  SONAM: "School of Nursing and Midwifery",
-};
 
 function parseEntity(raw: string): { shortCode: string; entityName: string; region: "PK" | "EA" | "UK" } {
   const [codePart, regionPart] = raw.split(",").map((s) => s.trim());
@@ -291,10 +282,36 @@ export async function seedFromMasterDataset() {
 
     const dateRow = dateMap.get(key);
 
-    const stageRows = WORKFLOW_STAGE_TEMPLATE.map((s) => {
+    // Cycle 1 stays the original 21 steps; Cycle 2+ gets the 5 additional
+    // QARC Response steps (real T9 template), per explicit instruction
+    // (2026-08-21) — applies to every real programme, not just future ones.
+    const stageTemplateForThisCycle = prog.cycleNumber >= 2 ? WORKFLOW_STAGE_TEMPLATE_CYCLE2PLUS : WORKFLOW_STAGE_TEMPLATE;
+
+    const stageRows = stageTemplateForThisCycle.map((s) => {
       let status: "completed" | "in_progress" | "pending" = "pending";
       let dueAt: Date | null = null;
       let completedAt: Date | null = null;
+
+      // QARC Response steps are new — no source data exists for them.
+      // Treat as completed only if their paired annual-monitoring year
+      // was itself completed (keeps a "fully done" cycle fully done);
+      // otherwise pending, same as any not-yet-reached step.
+      const qarcResponseMatch = s.stageCode.match(/QARC_RESPONSE_Y(\d)/);
+      if (qarcResponseMatch) {
+        const yearNum = parseInt(qarcResponseMatch[1], 10);
+        status = yearNum <= ripCompletedCount ? "completed" : "pending";
+        return {
+          reviewCycleId: cycle.id,
+          sequenceNumber: s.sequenceNumber,
+          stageCode: s.stageCode,
+          title: s.title,
+          ownerRole: s.ownerRole,
+          status,
+          dueAt: null,
+          completedAt: null,
+          _bulkCompletedNoDate: false,
+        };
+      }
 
       // Status text-based bulk determination first...
       if (["INITIATE", "SELECT_SA_GROUP", "SA_TRAINING", "REPORT_REMINDER_1_SUPPORT", "REPORT_REMINDER_2_NOMINATIONS", "QAI_REVIEW_REPORT", "RELEASE_REPORT_TO_QARC"].includes(s.stageCode)) {
@@ -359,7 +376,7 @@ export async function seedFromMasterDataset() {
     await db
       .update(reviewCycles)
       .set({
-        currentStageSequence: currentStage?.sequenceNumber ?? 21,
+        currentStageSequence: currentStage?.sequenceNumber ?? stageRows.length,
         status: allCompleted ? "completed" : "active",
       })
       .where(eq(reviewCycles.id, cycle.id));

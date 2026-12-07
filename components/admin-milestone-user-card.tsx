@@ -15,9 +15,10 @@ type MilestoneItem = {
   subtasks: Subtask[];
 };
 
+import { formatDate as formatDateUTC } from "@/lib/utils/format";
 function formatDate(d: Date | string | null) {
   if (!d) return "No deadline";
-  return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return formatDateUTC(d);
 }
 function isOverdue(m: { deadline: Date | string | null; status: string }) {
   return !!m.deadline && m.status !== "completed" && new Date(m.deadline) < new Date();
@@ -59,7 +60,7 @@ export function AdminMilestoneUserCard({
           {summary.total === 0 && (
             <span className="px-2 py-1 rounded-full bg-line/50 text-ink-soft">No milestones yet</span>
           )}
-          <span className="text-ink-soft ml-1">{expanded ? "▲" : "▼"}</span>
+          <span className="text-ink-soft ml-1 text-xs">{expanded ? "Hide" : "Show"}</span>
         </div>
       </button>
       {expanded && items.length > 0 && (

@@ -43,16 +43,16 @@ export default async function LoginPage({
   const needsFirstRunSetup = existingUsers.length === 0;
 
   return (
-    <main className="flex-1 flex items-center justify-center px-4 bg-navy-900">
+    <main className="flex-1 flex items-center justify-center px-4 bg-paper-dim">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-gold-500 text-navy-900 font-display text-2xl font-semibold mb-4">
+        <div className="text-center mb-10">
+          <div className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-maroon-700 text-maroon-700 font-display text-xl font-semibold mb-5">
             AKU
           </div>
-          <h1 className="font-display text-2xl text-white tracking-tight">
+          <h1 className="font-display text-page-title text-ink tracking-tight">
             Academic Quality Framework
           </h1>
-          <p className="text-navy-100/70 text-sm mt-1">
+          <p className="text-ink-soft text-sm mt-2 italic">
             Programme Review Management System
           </p>
         </div>
@@ -67,7 +67,7 @@ export default async function LoginPage({
           />
         )}
 
-        <p className="text-center text-xs text-navy-100/50 mt-6">
+        <p className="text-center text-xs text-ink-soft mt-8">
           Aga Khan University — Network of Quality, Teaching and Learning
         </p>
       </div>
